@@ -1050,6 +1050,19 @@ export interface ChatOptions {
 // The chat's instructions go first, as a system message (Claude's translation moves it to "system").
 export const withSystem = (messages: Msg[], system?: string): Msg[] => (system ? [{ role: "system", content: system }, ...messages] : messages);
 
+// A <think>, <thinking> or <thought> block at the very start of an answer: its words are thinking, and the answer is
+// what follows the block. Never closed (cut off while thinking), all of it is thinking. Null when there is none.
+// 5 Dec 2026: a plan's part asked for JSON came back with such a block before the JSON, and did not parse.
+const THINK_OPEN = /^\s*<(think|thinking|thought)>/i;
+export function thinkingFirst(text: string): { text: string; thinking: string } | null {
+  const open = THINK_OPEN.exec(text);
+  if (!open) return null;
+  const rest = text.slice(open[0].length);
+  const close = new RegExp(`</${open[1]}\\s*>`, "i").exec(rest);
+  if (!close) return { text: "", thinking: rest };
+  return { text: rest.slice(close.index + close[0].length).replace(/^\s+/, ""), thinking: rest.slice(0, close.index) };
+}
+
 export async function runChat(messages: Msg[], asked: string | null, signal: AbortSignal, emit: (e: ChatEvent) => void, label = "Chat", opts: ChatOptions = {}): Promise<{ text: string; meta: any; status: "ok" | "stopped" | "error" }> {
   const ac = linked(signal);
   const source = opts.source ?? "chat";
@@ -1128,7 +1141,14 @@ export async function runChat(messages: Msg[], asked: string | null, signal: Abo
   // A model that ran out of room while thinking can hand its thinking back as the answer, under a first line "thought"
   // (29 Oct, Gemini through its OpenAI address). Cut off like that, it is thinking, not an answer: it is asked again
   // with more room, as one that wrote nothing.
-  const leaked = (x: Try) => { if (x.finish === "length" && /^\s*thought\s*\n/i.test(x.text)) { x.thinking += x.text; x.text = ""; } return x; };
+  // Some open models write their thinking into the answer itself, in a <think> block before it (0.15.6): that block is
+  // thinking too, so it is moved out, and the answer is what follows it.
+  const leaked = (x: Try) => {
+    if (x.finish === "length" && /^\s*thought\s*\n/i.test(x.text)) { x.thinking += x.text; x.text = ""; return x; }
+    const s = thinkingFirst(x.text);
+    if (s) { x.thinking += s.thinking; x.text = s.text; }
+    return x;
+  };
   // A try that did not start answering in time failed (timed out): it is kept as such, and Auto passes the work to its
   // next pick, at most twice; a model you named is not swapped.
   const recordStart = (x: Try) => record(p, x.model, source, null, { status: "error", error: x.failed ?? "timed out", ms: performance.now() - x.t0, fail: "timeout" });
