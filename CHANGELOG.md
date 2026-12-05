@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.6
+
+- A plan's parts keep the files the app names for each of them, also when `files` at the top leaves them out. Before, such parts went out with no files, and their models answered from nothing ("none", or "no code was provided").
+
 ## 0.15.5
 
 - `plan_status` with no id lists the plans Leanfare keeps, newest first: each one's id, its task in short, when it was made and how its parts stand. An app that lost a plan's id finds it again.
