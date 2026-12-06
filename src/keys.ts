@@ -7,6 +7,7 @@
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { allProviders, paths, provider, type ProviderId } from "./config";
 import { shellEnv, shellEnvKnown } from "./shellenv";
+import { errorText } from "./util";
 
 const SERVICE = "leanfare";
 type Where = "keychain" | "file" | "environment" | "shell";
@@ -35,7 +36,7 @@ async function keychainWorks(): Promise<boolean> {
   if (keychain !== null) return keychain;
   if (!secrets) { keychain = false; keychainError = "this Bun has no Bun.secrets"; return false; }
   try { await secrets.get({ service: SERVICE, name: "probe" }); keychain = true; }
-  catch (e: any) { keychain = false; keychainError = String(e?.message ?? e).slice(0, 160); }
+  catch (e: any) { keychain = false; keychainError = errorText(e).slice(0, 160); } // the message only (errorText)
   return keychain;
 }
 
