@@ -23,7 +23,7 @@ import { fitsFree, onFreePlan } from "./freeplans";
 import { learnedShift } from "./learn";
 import { EFFORT_REFUSED, NO_EFFORT, RESPONSES_PATH, ResponsesStreamTranslator, responsesToOpenAI, toResponses } from "./upstream";
 import { AnthropicStreamTranslator, UserError, anthropicDefaultMax, anthropicToOpenAI, effortFor, headersFor, networkError, ollamaChunks, ollamaPlain, ollamaToOpenAI, openaiBody, plainError, thinkRoom, toAnthropic, toOllama } from "./upstream";
-import { SSEParser, dollars, localDay, localMonth, median, now, providerMessage, randomId, redact, usd8 } from "./util";
+import { SSEParser, dollars, errorText, localDay, localMonth, median, now, providerMessage, randomId, redact, usd8 } from "./util";
 import { takesImages, takesPdfs } from "./files";
 import { liveAdd, liveEnd, liveModel, liveStart, liveUsage } from "./live";
 
@@ -758,7 +758,7 @@ function leanHeaders(p: Plan, m: Model): Record<string, string> {
 
 export function errorResponse(e: any, kind: "openai" | "anthropic" = "openai"): Response {
   const status = e instanceof UserError ? e.status : 500;
-  const message = e instanceof UserError ? e.message : `Leanfare hit an unexpected problem: ${String(e?.message ?? e)}`;
+  const message = e instanceof UserError ? e.message : `Leanfare hit an unexpected problem: ${errorText(e)}`;
   const type = e instanceof UserError ? e.type : "leanfare_error";
   const body = kind === "anthropic" ? { type: "error", error: { type, message } } : { error: { message, type, code: type } };
   return new Response(JSON.stringify(body), { status: status === 499 ? 499 : status, headers: { "content-type": "application/json" } });

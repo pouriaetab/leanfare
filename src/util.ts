@@ -84,6 +84,14 @@ export function providerMessage(body: string): string {
   return body.replace(/\s+/g, " ").trim().slice(0, 200) || "no details";
 }
 
+// What went wrong, in an error's own words for an answer: its message, never the error object itself, whose text can
+// carry a stack trace (0.15.7; CodeQL js/stack-trace-exposure on the server's JSON answers). Anything thrown that is
+// not an error with a message says the fallback.
+export function errorText(e: unknown, fallback = "an unexpected error"): string {
+  const message = (e as { message?: unknown } | null | undefined)?.message;
+  return typeof message === "string" && message.trim() ? message : fallback;
+}
+
 // Never let a key reach a log line or the screen, even inside a provider's own
 // error message (OpenAI echoes part of a wrong key back).
 export function redact(text: string, secrets: string[] = []): string {

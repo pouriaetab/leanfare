@@ -1,0 +1,5 @@
+# CodeQL reads the program, not its tests. The tests' helpers (a page's script cut out with a pattern before it is
+# loaded in a test window, a fake download picked by a word in its address) look like unsafe code, and none of them
+# runs in Leanfare itself.
+paths-ignore:
+  - test
