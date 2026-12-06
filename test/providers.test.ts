@@ -79,6 +79,12 @@ describe("a pasted key finds its provider", () => {
     expect(recognize("sk-ant-admin01-" + "z".repeat(80)).refuse).toContain("admin key");
     expect(recognize(SHAPED.anthropic)).toEqual({ providers: ["anthropic"], refuse: null });
   });
+  // Nov 2026: Anthropic's Console makes keys that start sk-ant-usr- (and sk-ant-svc- for a service); they were refused
+  // as "a Claude login or session token", so a new Console key could not be added.
+  test("the Console's newer API keys, sk-ant-usr- and sk-ant-svc-, are Anthropic keys", () => {
+    for (const k of ["sk-ant-usr-", "sk-ant-svc-", "sk-ant-usr01-"]) expect(recognize(k + "c".repeat(90))).toEqual({ providers: ["anthropic"], refuse: null });
+    expect(recognize("sk-ant-usrx-" + "c".repeat(90)).refuse).toContain("Claude login or session token");
+  });
   test("Add key tests it with its provider and saves it there", async () => {
     const r = (await ui(url, "/api/keys/recognize", { key: SHAPED.perplexity })).json;
     expect(r.ok).toBe(true);

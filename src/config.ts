@@ -66,9 +66,14 @@ export interface ProviderDef {
   noModelList?: boolean; // has no list of models to test a key against
 }
 
+// Anthropic's API keys: sk-ant-api03- and, since Nov 2026, the Console's sk-ant-usr- (a person's key) and sk-ant-svc- (a
+// service's). Its other kinds stay refused (findkeys.ts recognize): sk-ant-oat and sk-ant-ort are a Claude login and its
+// refresh token, sk-ant-sid a claude.ai session, and sk-ant-admin an admin key that cannot send messages.
+export const ANTHROPIC_API_KEY = /^sk-ant-(api\d\d|usr\d*|svc\d*)-/;
+
 export const PROVIDERS: ProviderDef[] = [
   { id: "openai", name: "OpenAI", kind: "openai", defaultBase: "https://api.openai.com/v1", host: "openai", prefix: "", needsKey: true, envKeys: ["OPENAI_API_KEY"], keyUrl: "https://platform.openai.com/api-keys", streamUsage: "ask", keyShape: /^sk-(proj|svcacct|admin)-|T3BlbkFJ/ },
-  { id: "anthropic", name: "Anthropic", kind: "anthropic", defaultBase: "https://api.anthropic.com", host: "anthropic", prefix: "", needsKey: true, envKeys: ["ANTHROPIC_API_KEY"], keyUrl: "https://console.anthropic.com/settings/keys", streamUsage: "own", keyShape: /^sk-ant-api\d\d-/ },
+  { id: "anthropic", name: "Anthropic", kind: "anthropic", defaultBase: "https://api.anthropic.com", host: "anthropic", prefix: "", needsKey: true, envKeys: ["ANTHROPIC_API_KEY"], keyUrl: "https://console.anthropic.com/settings/keys", streamUsage: "own", keyShape: ANTHROPIC_API_KEY },
   { id: "google", name: "Google Gemini", kind: "openai", defaultBase: "https://generativelanguage.googleapis.com/v1beta/openai", host: "gemini", prefix: "gemini/", needsKey: true, envKeys: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"], keyUrl: "https://aistudio.google.com/apikey", streamUsage: "own", note: "Free keys work. On Google's free plan, Google may use your messages to improve its products.", keyShape: /^(AIza[\w-]{35}|AQ\.[\w-]{20,})$/ },
   { id: "openrouter", name: "OpenRouter", kind: "openai", defaultBase: "https://openrouter.ai/api/v1", prefix: "", needsKey: true, envKeys: ["OPENROUTER_API_KEY"], keyUrl: "https://openrouter.ai/settings/keys", streamUsage: "ask", note: "One key for models from many makers. Models whose name ends in :free cost nothing.", keyShape: /^sk-or-v1-/ },
   { id: "deepseek", name: "DeepSeek", kind: "openai", defaultBase: "https://api.deepseek.com", host: "deepseek", prefix: "deepseek/", needsKey: true, envKeys: ["DEEPSEEK_API_KEY"], keyUrl: "https://platform.deepseek.com/api_keys", streamUsage: "ask", keyShape: /^sk-[0-9a-f]{32}$/ },

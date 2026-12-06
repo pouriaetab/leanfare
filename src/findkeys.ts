@@ -15,7 +15,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { PROVIDERS, provider } from "./config";
+import { ANTHROPIC_API_KEY, PROVIDERS, provider } from "./config";
 import { getKey } from "./keys";
 import { customFor, registry, registryForEnv } from "./providers";
 import { shellEnv } from "./shellenv";
@@ -138,7 +138,7 @@ export async function readFound(ref: string): Promise<string | null> {
 export function recognize(key: string): { providers: string[]; refuse: string | null } {
   const k = key.trim();
   if (/^sk-ant-admin\d\d-/.test(k)) return { providers: [], refuse: "That is an Anthropic admin key; it cannot send messages. Make an API key at console.anthropic.com." };
-  if (/^sk-ant-/.test(k) && !/^sk-ant-api\d\d-/.test(k)) return { providers: [], refuse: "That is a Claude login or session token, not an API key. Anthropic does not let other apps use it; make an API key at console.anthropic.com." };
+  if (/^sk-ant-/.test(k) && !ANTHROPIC_API_KEY.test(k)) return { providers: [], refuse: "That is a Claude login or session token, not an API key. Anthropic does not let other apps use it; make an API key at console.anthropic.com." };
   const strong = PROVIDERS.filter((p) => p.keyShape && p.id !== "mistral" && p.id !== "deepseek" && p.keyShape.test(k)).map((p) => p.id);
   if (strong.length) return { providers: strong, refuse: null };
   const loose: string[] = [];
