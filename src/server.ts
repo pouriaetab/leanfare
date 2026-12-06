@@ -65,7 +65,7 @@ import { guessTask, rating } from "./router";
 import { parseSpeed } from "./speed";
 import { startTrial, stopTrial, trialRunning, trialView } from "./trial";
 import { updateNotice } from "./update";
-import { dollars, localDay, now, randomId, redact } from "./util";
+import { dollars, errorText, localDay, now, randomId, redact } from "./util";
 
 // The system's name as people say it, for Report a problem's form (Settings): only the name, never its version.
 const SYSTEM_NAME: Record<string, string> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
@@ -333,7 +333,7 @@ async function chatRoute(req: Request, body: any): Promise<Response> {
     }
     db.query("UPDATE chats SET updated = ?, deleted = NULL WHERE id = ?").run(ts, chatId);
   } catch (e) {
-    return fail(503, `Leanfare's history file is busy or locked by another program (${String((e as any)?.message ?? e)}). Close that program, or turn chat history off, and send again.`);
+    return fail(503, `Leanfare's history file is busy or locked by another program (${errorText(e)}). Close that program, or turn chat history off, and send again.`);
   }
   if (action === "another" && !compare) compare = cleanCompare(body.compare); // history off: the page says what it is compared with
   const { messages, dropped } = prepareMessages(msgs);
@@ -362,11 +362,11 @@ async function chatRoute(req: Request, body: any): Promise<Response> {
             if (action === "again" && target !== null) db.query("UPDATE messages SET deleted = ? WHERE id = ? AND chat_id = ? AND role = 'assistant'").run(now().toISOString(), target, chatId);
             send({ type: "saved", messageId: id });
           } catch (e) {
-            send({ type: "notice", message: `The answer could not be saved to your history: ${String((e as any)?.message ?? e)}` });
+            send({ type: "notice", message: `The answer could not be saved to your history: ${errorText(e)}` });
           }
         }
       } catch (e) {
-        send({ type: "error", message: `Leanfare hit an unexpected problem: ${String((e as any)?.message ?? e)}`, status: 500 });
+        send({ type: "error", message: `Leanfare hit an unexpected problem: ${errorText(e)}`, status: 500 });
       } finally {
         clearInterval(keepAlive);
         try { controller.close(); } catch {}
@@ -814,7 +814,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
       return json({ app: await useApp(String(b.id ?? ""), !!b.on), apps: appsView() });
     }
-    catch (e: any) { return json({ error: String(e?.message ?? e), apps: appsView() }, 409); }
+    catch (e: any) { return json({ error: errorText(e), apps: appsView() }, 409); }
   }
   // Providers you add: any address that speaks OpenAI's format (see providers.ts).
   if (p === "/api/providers/registry" && m === "GET") {
@@ -941,7 +941,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       const pl = await plan({ source: "chat", asked: typeof b.model === "string" ? b.model : "auto", messages, system, maxOut: null, signal: req.signal, dry: true, effort: EFFORTS.includes(b.effort) ? b.effort : settings().effort, speed: parseSpeed(b.speed) ?? undefined });
       return json({ estimate: pl.estimate, plan: planView(pl) });
     } catch (e: any) {
-      return json({ estimate: null, error: e instanceof UserError ? e.message : String(e?.message ?? e), guess: guessTask(messages) });
+      return json({ estimate: null, error: e instanceof UserError ? e.message : errorText(e), guess: guessTask(messages) });
     }
   }
   if (p === "/api/chats" && m === "GET") return json({ chats: chatList(), history: settings().history });
@@ -1137,7 +1137,7 @@ export async function handle(req: Request, server: { timeout(r: Request, s: numb
     // Requests that can wait a long time on providers or other programs: no idle cut-off.
     if (["/api/mcp/call", "/api/chat", "/api/delegate", "/api/plan", "/api/keys", "/api/keys/recheck", "/api/refresh", "/api/import", "/api/keys/import", "/api/keys/recognize", "/api/keys/found", "/api/providers/custom", "/api/providers/registry", "/api/apps", "/api/setup", "/api/switch", "/api/trial/stop", "/api/report/ask", "/api/live/stream"].includes(url.pathname)) server?.timeout(req, 0);
     try { return await api(req, url); }
-    catch (e: any) { return fail(e instanceof UserError ? e.status : 500, e instanceof UserError ? e.message : `Leanfare hit an unexpected problem: ${String(e?.message ?? e)}`); }
+    catch (e: any) { return fail(e instanceof UserError ? e.status : 500, e instanceof UserError ? e.message : `Leanfare hit an unexpected problem: ${errorText(e)}`); }
   }
 
   const file = STATIC[url.pathname];
@@ -1158,7 +1158,7 @@ async function connectCallback(url: URL): Promise<Response> {
     await keySaved("openrouter");
     connect.record(true, `Connected to OpenRouter. The key is saved in ${where === "keychain" ? "the macOS Keychain" : "a file only you can read"}.`);
   } catch (e: any) {
-    const message = `OpenRouter signed in, but Leanfare could not save the key: ${String(e?.message ?? e).slice(0, 160)}`;
+    const message = `OpenRouter signed in, but Leanfare could not save the key: ${errorText(e).slice(0, 160)}`;
     connect.record(false, message);
     return connectPage(false, message);
   }
