@@ -3,6 +3,9 @@
 ## 0.15.6
 
 - A plan's parts keep the files the app names for each of them, also when `files` at the top leaves them out. Before, such parts went out with no files, and their models answered from nothing ("none", or "no code was provided").
+- Anthropic's newer API keys from its Console, `sk-ant-usr-` and `sk-ant-svc-`, are Anthropic keys. Before, they were refused as a Claude login. A Claude login, its refresh token, a claude.ai session and an admin key are still refused.
+- An answer that starts with the model's thinking in a `<think>` block (some open models write it there) comes back without it: the block counts as thinking. One that never closes counts as an empty answer, and is asked again. Before, a part asked for JSON could come back with the block in front of the JSON.
+- Leanfare goes on reading the Claude plan's use through Claude Code after Claude Code says the plan is at its limit ("You've hit your limit"). Before, that line stopped the reading until Claude Code's next version, just when the plan ran out.
 
 ## 0.15.5
 
