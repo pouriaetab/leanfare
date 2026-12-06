@@ -208,3 +208,22 @@ export function sizesForPlan(list: unknown, folderGiven?: unknown, base = proces
   }
   return [...out.values()];
 }
+
+// 0.15.6: the files an app names in a plan's parts but not in the plan's own list are measured too, one path at a
+// time, so a part keeps them. Before, such a part went out with no files, and its model answered from nothing ("none",
+// "no code was provided"). A path that cannot be measured (not there, a secret) drops out, as it did before.
+export function withPartFiles(files: PlanSize[], parts: unknown, folderGiven?: unknown, base = process.cwd()): PlanSize[] {
+  const out = [...files];
+  const seen = new Set(out.map((f) => f.path));
+  for (const p of Array.isArray(parts) ? parts : []) {
+    const named = p && typeof p === "object" && Array.isArray((p as { files?: unknown }).files) ? (p as { files: unknown[] }).files : [];
+    for (const f of named) {
+      if (out.length >= PLAN_FILES.walk) return out;
+      if (typeof f !== "string" || !f.trim()) continue;
+      const got = sizesForPlan([f], folderGiven, base);
+      if (typeof got === "string") continue;
+      for (const g of got) if (!seen.has(g.path) && out.length < PLAN_FILES.walk) { seen.add(g.path); out.push(g); }
+    }
+  }
+  return out;
+}

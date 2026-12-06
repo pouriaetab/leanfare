@@ -20,7 +20,7 @@ import { APP_MIME, PLAN_APP_HTML, PLAN_APP_URI } from "./planapp";
 import { REPORT_APP_HTML, REPORT_APP_URI } from "./reportapp";
 import { LIVE_APP_HTML, LIVE_APP_URI } from "./liveapp";
 import { LIVE_SOURCE } from "./live";
-import { readForDelegate, resolvePath, sizesForPlan } from "./readfiles";
+import { readForDelegate, resolvePath, sizesForPlan, withPartFiles } from "./readfiles";
 import { existsSync, lstatSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -822,8 +822,9 @@ async function runTool(name: string, args: any, signal: AbortSignal, ctx: ToolCt
   }
   if (name === "plan") {
     if (typeof args?.task !== "string" || !args.task.trim()) return failure("plan needs a task.");
-    const files = sizesForPlan(args.files, args.folder, ctx.cwd);
-    if (typeof files === "string") return failure(files);
+    const listed = sizesForPlan(args.files, args.folder, ctx.cwd);
+    if (typeof listed === "string") return failure(listed);
+    const files = withPartFiles(listed, args.parts, args.folder, ctx.cwd); // a part's own files, also when files leaves them out
     const t0 = Date.now();
     const project = sharedFolder(args.folder, ctx.cwd); // the project's checks are kept for it (0.14)
     const { j } = await call("/api/plan", { method: "POST", json: { task: args.task, files, manager: ctx.client, split: args.split === "rules" ? "rules" : "auto", ...(args.run !== false ? { run: true } : {}), ...(args.private === true ? { private: true } : {}), ...(isLevel(args.level) ? { level: args.level } : {}), ...(typeof args.your_model === "string" ? { your_model: args.your_model } : {}), ...(typeof args.your_effort === "string" ? { your_effort: args.your_effort } : {}), ...(project ? { folder: project } : {}), ...(args.checks !== undefined ? { checks: args.checks } : {}), ...(args.parts !== undefined ? { parts: args.parts } : {}), ...(args.speed !== undefined ? { speed: args.speed } : {}), ...(args.quality !== undefined ? { quality: args.quality } : {}), ...(args.only !== undefined ? { only: args.only } : {}) } }, signal);
