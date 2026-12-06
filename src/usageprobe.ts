@@ -85,8 +85,10 @@ export function usageOf(text: string, now: number): Snap | null {
 
 // At the plan's limit, claude -p prints only a line like "You've hit your limit · resets 5pm" (exit code 0, no tokens;
 // seen 5 Dec 2026). That is not the usage view, and no sign the view never works: before, it stopped the probe until
-// Claude Code's next version, just when the plan ran out.
-export const AT_LIMIT = /\bhit your (?:[\w-]+ )?limit\b|\busage limit reached\b/i;
+// Claude Code's next version, just when the plan ran out. Its wordings over the versions: "Claude AI usage limit
+// reached|<time>", "5-hour limit reached ∙ resets 9pm", "You've hit your limit · resets 11am", "Opus weekly limit
+// reached", "You're out of extra usage". Only the start of the answer is matched.
+export const AT_LIMIT = /^\s*(?:you.?ve hit your\b.{0,30}?\blimit\b|.{0,40}?\blimit reached\b|you.?re out of extra usage\b)/i;
 
 // Asks Claude Code once. force: even when the last reading is fresh, or an earlier try found it does not work.
 export async function probeUsage(opts: { force?: boolean; now?: number } = {}): Promise<ProbeState> {

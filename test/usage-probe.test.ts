@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { levelFor } from "../src/level";
 import { planMode } from "../src/modes";
 import { recentPrompts } from "../src/plans";
-import { probeUsage, resetsOf, usageOf } from "../src/usageprobe";
+import { AT_LIMIT, probeUsage, resetsOf, usageOf } from "../src/usageprobe";
 import { lastSnap } from "../src/statusline";
 import { boot, reset } from "./app";
 
@@ -79,6 +79,12 @@ test("an answer through a model, or one with no usage, stops it for this Claude 
 
 // 5 Dec 2026: at the plan's limit, claude -p answers only "You've hit your limit · resets 5pm", with exit code 0. That
 // was read as "no usage in it", which stopped the probe until Claude Code's next version, just when the plan ran out.
+test("the limit line in each of its wordings, only at the start of the answer", () => {
+  for (const line of ["Claude AI usage limit reached|1764954000", "5-hour limit reached ∙ resets 9pm", "You've hit your limit · resets 11am",
+    "You\u2019ve hit your weekly limit · resets Dec 9, 8am", "Opus weekly limit reached", "You're out of extra usage"]) expect(AT_LIMIT.test(line)).toBe(true);
+  for (const text of ["Current session\n41% used", "I cannot run that.", "", "Here is the report you asked for. It covers the API, its pricing tiers, and the point where a rate limit reached its cap."]) expect(AT_LIMIT.test(text)).toBe(false);
+});
+
 test("the plan at its limit: no reading, and asked again at the next look, not stopped for this version", async () => {
   writeFileSync(mode, "limit");
   const s = await probeUsage({ now: T });
