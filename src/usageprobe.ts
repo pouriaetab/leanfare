@@ -21,7 +21,7 @@ const stateFile = () => join(DATA_DIR, "meter-probe.json");
 export const PROBE_AFTER = 45 * 60_000; // a reading older than this is read again
 const TIMEOUT = 45_000;
 
-export interface ProbeState { at: number; ok: boolean; why: string; version: string | null; read: Snap | null }
+export interface ProbeState { at: number; ok: boolean; why: string; version: string | null; read: Snap | null; again?: boolean } // again: a failure that passes (the plan at its limit)
 export function probeState(): ProbeState | null { try { return JSON.parse(readFileSync(stateFile(), "utf8")); } catch { return null; } }
 function keep(s: ProbeState) { try { writeFileSync(stateFile(), JSON.stringify(s), { mode: 0o600 }); } catch {} }
 
@@ -83,6 +83,11 @@ export function usageOf(text: string, now: number): Snap | null {
   return five || week ? { at: now, five, week } : null;
 }
 
+// At the plan's limit, claude -p prints only a line like "You've hit your limit · resets 5pm" (exit code 0, no tokens;
+// seen 5 Dec 2026). That is not the usage view, and no sign the view never works: before, it stopped the probe until
+// Claude Code's next version, just when the plan ran out.
+export const AT_LIMIT = /\bhit your (?:[\w-]+ )?limit\b|\busage limit reached\b/i;
+
 // Asks Claude Code once. force: even when the last reading is fresh, or an earlier try found it does not work.
 export async function probeUsage(opts: { force?: boolean; now?: number } = {}): Promise<ProbeState> {
   const now = opts.now ?? clock();
@@ -93,7 +98,7 @@ export async function probeUsage(opts: { force?: boolean; now?: number } = {}): 
   const version = (await run(bin, ["--version"], DATA_DIR)).out.trim().slice(0, 60) || null;
   if (!opts.force) {
     if (last && now - last.at < PROBE_AFTER) return before ?? { at: now, ok: true, why: "the last reading is fresh", version, read: last };
-    if (before && !before.ok && before.version === version) return before; // it did not work with this version: not again
+    if (before && !before.ok && !before.again && before.version === version) return before; // it did not work with this version: not again
   }
   try { mkdirSync(PROBE_DIR(), { recursive: true }); } catch {}
   const r = await run(bin, ["-p", "/usage", "--output-format", "json", "--model", "haiku"], PROBE_DIR());
@@ -110,7 +115,9 @@ export async function probeUsage(opts: { force?: boolean; now?: number } = {}): 
   else if (tokens > 0) s = { at: now, ok: false, why: "Claude Code answered through a model, which would spend your plan, so Leanfare stopped asking", version, read: null };
   else {
     const read = usageOf(text, now);
-    s = read ? { at: now, ok: true, why: `read through Claude Code's usage view${json ? "" : " (as text)"}`, version, read } : { at: now, ok: false, why: "Claude Code's answer had no usage in it", version, read: null };
+    s = read ? { at: now, ok: true, why: `read through Claude Code's usage view${json ? "" : " (as text)"}`, version, read }
+      : AT_LIMIT.test(text) ? { at: now, ok: false, why: "Claude Code said the plan is at its limit, so it showed no usage; Leanfare asks again at its next look", version, read: null, again: true }
+      : { at: now, ok: false, why: "Claude Code's answer had no usage in it", version, read: null };
     if (read && !saveSnap(read)) touchSnap(read);
   }
   keep(s);
